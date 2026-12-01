@@ -99,20 +99,22 @@ function pickChip(group, ing) {
 async function submitProfile() {
   if (busy) return;
   busy = true;
+  hideError();
   renderChips();
+  const mine = s; // reset() may start a new person's session while this save is in flight
   const profile = { liked: s.liked, disliked: s.disliked };
   let saved = false;
   try {
     await saveProfile({ nickname: s.nickname, ...profile });
     saved = true;
   } catch (err) {
-    showError(err.message, submitProfile);
+    if (s === mine) showError(err.message, submitProfile);
   } finally {
     busy = false;
-    renderChips();
+    if (s === mine) renderChips();
   }
   // render the order screen only after busy is cleared, or its buttons start disabled
-  if (saved) startOrder(profile);
+  if (saved && s === mine) startOrder(profile);
 }
 
 // ---------- order ----------
