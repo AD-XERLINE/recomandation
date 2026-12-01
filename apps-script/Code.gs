@@ -31,17 +31,31 @@ function doGet(e) {
   }
 }
 
+// A leading ' makes Sheets keep the value as text: no formulas, no "007" -> 7, no "1/2" -> date.
+function text_(s) {
+  return s ? "'" + s : "";
+}
+
+function row_(d, now) {
+  var correct = d.guess_correct === true || d.guess_correct === false ? d.guess_correct : "";
+  return [
+    now,
+    text_(norm_(d.nickname)),
+    text_(String(d.guessed_menu || "")),
+    correct,
+    text_(String(d.ordered_menu || "").trim()),
+  ];
+}
+
 // POST text/plain JSON {nickname, guessed_menu, guess_correct, ordered_menu}  ->  {"ok": true}
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     var d = JSON.parse(e.postData.contents);
-    var nickname = norm_(d.nickname);
-    var ordered = String(d.ordered_menu || "").trim();
-    if (!nickname || !ordered) return json_({ ok: false, error: "missing nickname or ordered_menu" });
-    var correct = d.guess_correct === true || d.guess_correct === false ? d.guess_correct : "";
+    var row = row_(d, new Date());
+    if (!row[1] || !row[4]) return json_({ ok: false, error: "missing nickname or ordered_menu" });
     lock.waitLock(10000);
-    sheet_().appendRow([new Date(), nickname, String(d.guessed_menu || ""), correct, ordered]);
+    sheet_().appendRow(row);
     return json_({ ok: true });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
