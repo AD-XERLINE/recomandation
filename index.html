@@ -35,27 +35,58 @@
       <p>กำลังโหลด…</p>
     </section>
 
-    <section id="screen-guess" hidden>
-      <p>เราเดาว่าคุณจะสั่ง…</p>
-      <div class="card big">
-        <h2 id="guess-name"></h2>
-        <p id="guess-ingredients" class="ingredients"></p>
-      </div>
-      <p>เดาถูกไหม?</p>
-      <div class="row">
-        <button id="guess-yes" type="button" data-order>ใช่ สั่งเลย</button>
-        <button id="guess-no" type="button" class="secondary" data-order>ไม่ใช่ ขอดูเมนู</button>
-      </div>
+    <section id="screen-onboard" hidden>
+      <h2>ยินดีต้อนรับ <span id="onboard-name"></span> 👋</h2>
+      <p>ครั้งแรกใช่ไหม? บอกเราหน่อยว่าชอบอะไร</p>
+      <h3>ชอบวัตถุดิบไหนบ้าง (เลือก 1–3)</h3>
+      <div id="chips-liked" class="chips"></div>
+      <p id="liked-hint" class="hint" hidden>เลือกได้สูงสุด 3</p>
+      <h3>ไม่ทาน / แพ้ <span class="muted">(ไม่บังคับ)</span></h3>
+      <div id="chips-disliked" class="chips"></div>
+      <button id="onboard-next" type="button" disabled>ต่อไป</button>
     </section>
 
-    <section id="screen-menu" hidden>
-      <h2>เมนู</h2>
-      <div id="menu" class="grid"></div>
+    <section id="screen-order" hidden>
+      <div class="suggestions">
+        <div id="card-predict" class="card suggest" hidden>
+          <p class="label">🔮 เมนูประจำของคุณ</p>
+          <h3 id="predict-name"></h3>
+          <p id="predict-ingredients" class="ingredients"></p>
+          <div class="row">
+            <button type="button" data-answer="predicted" data-value="true">ใช่ ใส่ตะกร้า</button>
+            <button type="button" data-answer="predicted" data-value="false" class="secondary">ไม่ใช่</button>
+          </div>
+        </div>
+        <div id="card-recommend" class="card suggest" hidden>
+          <p class="label">✨ เมนูใหม่ที่คิดว่าคุณจะชอบ</p>
+          <h3 id="recommend-name"></h3>
+          <p id="recommend-ingredients" class="ingredients"></p>
+          <p id="recommend-reason" class="reason"></p>
+          <div class="row">
+            <button type="button" data-answer="recommended" data-value="true">ชอบ ใส่ตะกร้า</button>
+            <button type="button" data-answer="recommended" data-value="false" class="secondary">ไม่ชอบ</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="order-layout">
+        <div>
+          <h2>เมนูทั้งหมด</h2>
+          <div id="menu" class="grid"></div>
+        </div>
+        <aside class="cart" aria-label="ตะกร้า">
+          <h2>🛒 ตะกร้า (<span id="cart-count">0</span>)</h2>
+          <ul id="cart-list"></ul>
+          <p id="cart-empty" class="muted">ยังไม่มีของในตะกร้า</p>
+          <p id="checkout-hint" class="hint" hidden>ตอบการ์ดด้านบนก่อนยืนยัน</p>
+          <button id="checkout" type="button" disabled>ยืนยันสั่ง</button>
+        </aside>
+      </div>
     </section>
 
     <section id="screen-done" hidden>
       <p class="done">สั่งแล้ว ✓</p>
-      <p id="done-name"></p>
+      <ul id="done-list"></ul>
       <button id="next" type="button">คนถัดไป</button>
     </section>
   </main>

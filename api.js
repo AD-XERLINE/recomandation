@@ -14,16 +14,24 @@ async function call(url, options) {
   return data;
 }
 
+function post(body) {
+  // text/plain avoids a CORS preflight, which Apps Script cannot answer
+  return call(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(body),
+  });
+}
+
 export async function fetchHistory(nickname) {
   const data = await call(API_URL + "?name=" + encodeURIComponent(nickname));
-  return data.orders || [];
+  return { carts: data.carts || [], profile: data.profile || null };
+}
+
+export async function saveProfile({ nickname, liked, disliked }) {
+  await post({ type: "profile", nickname, liked, disliked });
 }
 
 export async function saveOrder(order) {
-  // text/plain avoids a CORS preflight, which Apps Script cannot answer
-  await call(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(order),
-  });
+  await post(order);
 }
