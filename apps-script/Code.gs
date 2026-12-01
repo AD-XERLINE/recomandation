@@ -1,9 +1,23 @@
-// Paste this into the Google Sheet: Extensions > Apps Script. Deploy as a Web app.
-var HEADER = ["timestamp", "nickname", "guessed_menu", "guess_correct", "ordered_menu"];
+// Paste this into the Google Sheet: Extensions > Apps Script.
+// Deploy as a Web app; after edits use Manage deployments > edit > New version.
+var ORDERS = "orders";
+var ORDER_HEADER = [
+  "timestamp", "nickname",
+  "predicted_menu", "predicted_said", "predicted_in_cart",
+  "recommended_menu", "recommended_said", "recommended_in_cart",
+  "cart_items",
+];
+var PROFILES = "profiles";
+var PROFILE_HEADER = ["timestamp", "nickname", "liked", "disliked"];
+var SEP = ", ";
 
-function sheet_() {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  if (sh.getLastRow() === 0) sh.appendRow(HEADER);
+function tab_(name, header) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.appendRow(header);
+  }
   return sh;
 }
 
@@ -11,51 +25,98 @@ function norm_(x) {
   return String(x == null ? "" : x).trim().toLowerCase();
 }
 
-function json_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-// GET ?name=<nickname>  ->  {"orders": ["<ordered_menu>", ...]}
-function doGet(e) {
-  try {
-    var name = norm_(e && e.parameter && e.parameter.name);
-    if (!name) return json_({ ok: false, error: "missing name" });
-    var rows = sheet_().getDataRange().getValues().slice(1);
-    var orders = rows
-      .filter(function (r) { return norm_(r[1]) === name; })
-      .map(function (r) { return String(r[4]); });
-    return json_({ ok: true, orders: orders });
-  } catch (err) {
-    return json_({ ok: false, error: String(err) });
-  }
-}
-
 // A leading ' makes Sheets keep the value as text: no formulas, no "007" -> 7, no "1/2" -> date.
 function text_(s) {
   return s ? "'" + s : "";
 }
 
-function row_(d, now) {
-  var correct = d.guess_correct === true || d.guess_correct === false ? d.guess_correct : "";
+function bool_(b) {
+  return b === true || b === false ? b : "";
+}
+
+function list_(a) {
+  return (Array.isArray(a) ? a : []).map(function (x) { return String(x).trim(); }).filter(String);
+}
+
+function split_(s) {
+  s = String(s == null ? "" : s);
+  return s ? s.split(SEP) : [];
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function orderRow_(d, now) {
+  var nickname = norm_(d.nickname);
+  var cart = list_(d.cart_items);
+  if (!nickname || cart.length === 0) return null;
   return [
     now,
-    text_(norm_(d.nickname)),
-    text_(String(d.guessed_menu || "")),
-    correct,
-    text_(String(d.ordered_menu || "").trim()),
+    text_(nickname),
+    text_(String(d.predicted_menu || "")),
+    bool_(d.predicted_said),
+    bool_(d.predicted_in_cart),
+    text_(String(d.recommended_menu || "")),
+    bool_(d.recommended_said),
+    bool_(d.recommended_in_cart),
+    text_(cart.join(SEP)),
   ];
 }
 
-// POST text/plain JSON {nickname, guessed_menu, guess_correct, ordered_menu}  ->  {"ok": true}
+function profileRow_(d, now) {
+  var nickname = norm_(d.nickname);
+  var liked = list_(d.liked);
+  if (!nickname || liked.length < 1 || liked.length > 3) return null;
+  return [now, text_(nickname), text_(liked.join(SEP)), text_(list_(d.disliked).join(SEP))];
+}
+
+// Rows come from getValues() without headers; the ' prefix is not returned.
+function history_(orderRows, profileRows, name) {
+  var carts = orderRows
+    .filter(function (r) { return norm_(r[1]) === name; })
+    .map(function (r) { return split_(r[8]); });
+  var profile = null;
+  profileRows.forEach(function (r) {
+    if (norm_(r[1]) === name) profile = { liked: split_(r[2]), disliked: split_(r[3]) };
+  });
+  return { carts: carts, profile: profile };
+}
+
+// GET ?name=<nickname>  ->  {"ok": true, "carts": [[...], ...], "profile": {...} | null}
+function doGet(e) {
+  try {
+    var name = norm_(e && e.parameter && e.parameter.name);
+    if (!name) return json_({ ok: false, error: "missing name" });
+    var orders = tab_(ORDERS, ORDER_HEADER).getDataRange().getValues().slice(1);
+    var profiles = tab_(PROFILES, PROFILE_HEADER).getDataRange().getValues().slice(1);
+    var h = history_(orders, profiles, name);
+    return json_({ ok: true, carts: h.carts, profile: h.profile });
+  } catch (err) {
+    return json_({ ok: false, error: String(err) });
+  }
+}
+
+// POST text/plain JSON {type: "order" | "profile", ...}  ->  {"ok": true}
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     var d = JSON.parse(e.postData.contents);
-    var row = row_(d, new Date());
-    if (!row[1] || !row[4]) return json_({ ok: false, error: "missing nickname or ordered_menu" });
+    var now = new Date();
+    var row, sh;
+    if (d.type === "order") {
+      row = orderRow_(d, now);
+      sh = ORDERS;
+    } else if (d.type === "profile") {
+      row = profileRow_(d, now);
+      sh = PROFILES;
+    } else {
+      return json_({ ok: false, error: "unknown type" });
+    }
+    if (!row) return json_({ ok: false, error: "invalid " + d.type });
     lock.waitLock(10000);
-    sheet_().appendRow(row);
+    tab_(sh, sh === ORDERS ? ORDER_HEADER : PROFILE_HEADER).appendRow(row);
     return json_({ ok: true });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
