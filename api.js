@@ -1,0 +1,29 @@
+import { API_URL } from "./config.js";
+
+async function call(url, options) {
+  if (!API_URL) throw new Error("ยังไม่ได้ตั้งค่า API_URL ใน config.js");
+  let res;
+  try {
+    res = await fetch(url, options);
+  } catch {
+    throw new Error("เชื่อมต่อ Google Sheets ไม่ได้ ตรวจสอบอินเทอร์เน็ต");
+  }
+  if (!res.ok) throw new Error(`เซิร์ฟเวอร์ตอบกลับผิดพลาด (${res.status})`);
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || "บันทึกข้อมูลไม่สำเร็จ");
+  return data;
+}
+
+export async function fetchHistory(nickname) {
+  const data = await call(API_URL + "?name=" + encodeURIComponent(nickname));
+  return data.orders || [];
+}
+
+export async function saveOrder(order) {
+  // text/plain avoids a CORS preflight, which Apps Script cannot answer
+  await call(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(order),
+  });
+}

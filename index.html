@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ร้านไอติม</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>🍨 ร้านไอติม</h1>
+
+    <div id="error" class="error" role="alert" hidden>
+      <p id="error-msg"></p>
+      <div class="row">
+        <button id="error-retry" type="button">ลองใหม่</button>
+        <button id="error-back" type="button" class="secondary">กลับ</button>
+      </div>
+    </div>
+
+    <section id="screen-name">
+      <form id="name-form">
+        <label for="nickname">ชื่อเล่นของคุณ</label>
+        <div class="row">
+          <input id="nickname" autocomplete="off" maxlength="40" placeholder="เช่น มิ้นท์">
+          <button type="submit">เริ่ม</button>
+        </div>
+        <p id="name-hint" class="hint" hidden>กรุณากรอกชื่อเล่น</p>
+      </form>
+    </section>
+
+    <section id="screen-loading" hidden>
+      <p>กำลังโหลด…</p>
+    </section>
+
+    <section id="screen-guess" hidden>
+      <p>เราเดาว่าคุณจะสั่ง…</p>
+      <div class="card big">
+        <h2 id="guess-name"></h2>
+        <p id="guess-ingredients" class="ingredients"></p>
+      </div>
+      <p>เดาถูกไหม?</p>
+      <div class="row">
+        <button id="guess-yes" type="button" data-order>ใช่ สั่งเลย</button>
+        <button id="guess-no" type="button" class="secondary" data-order>ไม่ใช่ ขอดูเมนู</button>
+      </div>
+    </section>
+
+    <section id="screen-menu" hidden>
+      <h2>เมนู</h2>
+      <div id="menu" class="grid"></div>
+    </section>
+
+    <section id="screen-done" hidden>
+      <p class="done">สั่งแล้ว ✓</p>
+      <p id="done-name"></p>
+      <button id="next" type="button">คนถัดไป</button>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
