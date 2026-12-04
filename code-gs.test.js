@@ -17,7 +17,7 @@ test("orderRow_ text-protects strings, keeps booleans raw, joins the cart", () =
     },
     now,
   );
-  assert.deepEqual(Array.from(row), [now, "'mint", "'A", true, false, "", "", "", "'B, =1+1"]);
+  assert.deepEqual(Array.from(row), [now, "'mint", "'A", true, false, "", "", "", "'B, =1+1", "real"]);
 });
 
 test("orderRow_ rejects an empty cart or blank nickname", () => {
@@ -32,7 +32,7 @@ test("orderRow_ stores a non-boolean answer as blank", () => {
 test("profileRow_ builds the row and enforces 1-3 liked", () => {
   assert.deepEqual(
     Array.from(ctx.profileRow_({ nickname: "Mint", liked: ["choc", "almond"], disliked: [] }, now)),
-    [now, "'mint", "'choc, almond", ""],
+    [now, "'mint", "'choc, almond", "", "real"],
   );
   assert.equal(ctx.profileRow_({ nickname: "m", liked: [], disliked: [] }, now), null);
   assert.equal(ctx.profileRow_({ nickname: "m", liked: ["a", "b", "c", "d"], disliked: [] }, now), null);
@@ -50,4 +50,22 @@ test("history_ filters by normalized name, splits carts, last profile wins", () 
     profile: { liked: ["almond", "choc"], disliked: ["redbean"] },
   });
   assert.equal(ctx.history_([], [], "new").profile, null);
+});
+
+test("rows carry source; only exact 'sim' is sim", () => {
+  const o = { nickname: "a", cart_items: ["A"] };
+  assert.equal(Array.from(ctx.orderRow_({ ...o, source: "sim" }, now)).at(-1), "sim");
+  assert.equal(Array.from(ctx.orderRow_({ ...o, source: "SIM" }, now)).at(-1), "real");
+  assert.equal(Array.from(ctx.orderRow_(o, now)).at(-1), "real");
+  assert.equal(Array.from(ctx.profileRow_({ nickname: "a", liked: ["x"], source: "sim" }, now)).at(-1), "sim");
+});
+
+test("all_ maps rows to objects, blank source = real", () => {
+  const a = plain(ctx.all_(
+    [[now, "u1", "", "", "", "N1", true, false, "A, B", ""], [now, "u2", "", "", "", "", "", "", "C", "sim"]],
+    [[now, "u1", "x, y", "", "sim"]]));
+  assert.deepEqual(a.orders, [
+    { nickname: "u1", recommended_menu: "N1", recommended_said: true, cart_items: ["A", "B"], source: "real" },
+    { nickname: "u2", recommended_menu: "", recommended_said: "", cart_items: ["C"], source: "sim" }]);
+  assert.deepEqual(a.profiles, [{ nickname: "u1", liked: ["x", "y"], disliked: [], source: "sim" }]);
 });

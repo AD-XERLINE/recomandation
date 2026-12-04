@@ -25,13 +25,15 @@ function post(body) {
 
 export async function fetchHistory(nickname) {
   const data = await call(API_URL + "?name=" + encodeURIComponent(nickname));
-  return { carts: data.carts || [], profile: data.profile || null };
+  // an older Apps Script has no "all": the model then falls back to default weights
+  const all = data.all || { orders: [], profiles: [] };
+  return { carts: data.carts || [], profile: data.profile || null, all };
 }
 
 export async function saveProfile({ nickname, liked, disliked }) {
-  await post({ type: "profile", nickname, liked, disliked });
+  await post({ type: "profile", nickname, liked, disliked, source: "real" });
 }
 
 export async function saveOrder(order) {
-  await post(order);
+  await post({ ...order, source: "real" });
 }
