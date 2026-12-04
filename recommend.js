@@ -9,7 +9,7 @@ export function normalizeName(raw) {
   return raw.trim().toLowerCase();
 }
 
-export function allIngredients(menu) {
+export function allIngredients(menu = ALL_ITEMS) {
   return vocabulary(menu);
 }
 

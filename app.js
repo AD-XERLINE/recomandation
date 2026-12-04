@@ -5,7 +5,7 @@ import { fetchHistory, saveProfile, saveOrder } from "./api.js";
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ["screen-name", "screen-loading", "screen-onboard", "screen-order", "screen-done"];
-const INGREDIENTS = allIngredients(MENU);
+const INGREDIENTS = allIngredients(); // MENU and NEW_MENU, so NEW_MENU-only ingredients can be disliked
 
 let s; // session state, rebuilt by reset()
 let busy = false;

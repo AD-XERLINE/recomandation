@@ -108,3 +108,9 @@ test("menus: 20 regular + 10 new, unique names, 2-4 ingredients, no ', '", () =>
   const regular = new Set(MENU.flatMap((m) => m.ingredients));
   for (const m of NEW_MENU) assert.ok(m.ingredients.some((i) => regular.has(i)), m.name);
 });
+
+test("allIngredients() offers every ingredient of MENU and NEW_MENU, so NEW_MENU-only ones can be disliked", () => {
+  const chips = allIngredients();
+  for (const item of ALL_ITEMS) for (const ing of item.ingredients) assert.ok(chips.includes(ing), ing);
+  assert.ok(chips.includes("ทุเรียน"));
+});
