@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeName, allIngredients, predictMenu, recommendMenu } from "./recommend.js";
-import { MENU } from "./menu.js";
+import { MENU, NEW_MENU, ALL_ITEMS } from "./menu.js";
 
 const M = [
   { name: "A", ingredients: ["choc", "banana"] },
@@ -71,11 +71,20 @@ test("recommendMenu ignores names not on the menu", () => {
   assert.equal(recommendMenu([["Gone"]], { liked: ["matcha"], disliked: [] }, M).item.name, "C");
 });
 
-test("MENU has 8-10 uniquely named items with 2+ ingredients and no ', ' in names", () => {
-  assert.ok(MENU.length >= 8 && MENU.length <= 10);
-  assert.equal(new Set(MENU.map((m) => m.name)).size, MENU.length);
-  MENU.forEach((m) => {
-    assert.ok(m.ingredients.length >= 2, m.name);
-    assert.ok(!m.name.includes(", "), m.name);
-  });
+test("menus: 20 regular + 10 new, unique names, 2-4 ingredients, no ', '", () => {
+  assert.equal(MENU.length, 20);
+  assert.equal(NEW_MENU.length, 10);
+  assert.deepEqual(MENU.slice(0, 10).map((m) => m.name), [
+    "Choco Banana", "Double Chocolate", "Strawberry Cheesecake", "Mixed Berry Yogurt", "Matcha Red Bean",
+    "Thai Tea", "Coconut Mango", "Cookies & Cream", "Salted Caramel Almond", "Vanilla Honey"]);
+  const all = [...MENU, ...NEW_MENU];
+  assert.deepEqual(ALL_ITEMS, all);
+  assert.equal(new Set(all.map((m) => m.name)).size, 30);
+  for (const m of all) {
+    assert.ok(m.ingredients.length >= 2 && m.ingredients.length <= 4, m.name);
+    assert.ok(!m.name.includes(", ") && !m.ingredients.some((i) => i.includes(", ")), m.name);
+  }
+  // NEW_MENU must be reachable by content similarity: each shares an ingredient with MENU
+  const regular = new Set(MENU.flatMap((m) => m.ingredients));
+  for (const m of NEW_MENU) assert.ok(m.ingredients.some((i) => regular.has(i)), m.name);
 });
