@@ -1,66 +1,74 @@
+import { ALL_ITEMS, NEW_MENU } from "./menu.js";
+import {
+  vocabulary, tasteVector, likedSet, collabScore, features, trainingSet, trainLR, probability,
+} from "./model.js";
+
+const DECAY = 0.8;
+
 export function normalizeName(raw) {
   return raw.trim().toLowerCase();
 }
 
 export function allIngredients(menu) {
-  return [...new Set(menu.flatMap((item) => item.ingredients))];
+  return vocabulary(menu);
 }
 
-// Past carts flattened, oldest first, keeping only names still on the menu.
-function pastOrders(pastCarts, byName) {
-  return pastCarts.flatMap((cart, i) => cart.filter((n) => byName.has(n)).map((name) => ({ name, cart: i })));
-}
-
-// Prediction: the item ordered most often; ties go to the latest cart, then menu order.
-export function predictMenu(pastCarts, menu) {
-  const byName = new Map(menu.map((item) => [item.name, item]));
-  const count = new Map();
-  const lastCart = new Map();
-  for (const { name, cart } of pastOrders(pastCarts, byName)) {
-    count.set(name, (count.get(name) || 0) + 1);
-    lastCart.set(name, cart);
-  }
-  let best = null;
-  for (const item of menu) {
-    if (!count.has(item.name)) continue;
-    if (
-      !best ||
-      count.get(item.name) > count.get(best.name) ||
-      (count.get(item.name) === count.get(best.name) && lastCart.get(item.name) > lastCart.get(best.name))
-    ) {
-      best = item;
-    }
-  }
-  return best;
-}
-
-// Prescriptive: a never-ordered item scored by ingredient weights (history count + 1 if liked).
-export function recommendMenu(pastCarts, profile, menu) {
-  const byName = new Map(menu.map((item) => [item.name, item]));
-  const liked = profile ? profile.liked : [];
-  const disliked = new Set(profile ? profile.disliked : []);
-  const ordered = new Set();
+// Prediction: each order weighs 0.8^age (age 0 = latest cart); P(item) = its weight / total weight.
+export function predictMenu(pastCarts, items = ALL_ITEMS) {
+  const known = new Set(items.map((i) => i.name));
   const weight = new Map();
-  for (const { name } of pastOrders(pastCarts, byName)) {
-    ordered.add(name);
-    for (const ing of byName.get(name).ingredients) weight.set(ing, (weight.get(ing) || 0) + 1);
+  const lastCart = new Map();
+  const n = pastCarts.length;
+  pastCarts.forEach((cart, k) => {
+    for (const name of cart) {
+      if (!known.has(name)) continue;
+      weight.set(name, (weight.get(name) || 0) + DECAY ** (n - 1 - k));
+      lastCart.set(name, k);
+    }
+  });
+  const total = [...weight.values()].reduce((a, b) => a + b, 0);
+  if (total === 0) return null;
+  const ranked = items
+    .filter((i) => weight.has(i.name))
+    .map((item, order) => ({ item, p: weight.get(item.name) / total, last: lastCart.get(item.name), order }))
+    .sort((a, b) => b.p - a.p || b.last - a.last || a.order - b.order);
+  const top = ranked.slice(0, 3).map(({ item, p }) => ({ item, p }));
+  return { item: top[0].item, p: top[0].p, top };
+}
+
+export function buildModel(dataset, items = ALL_ITEMS) {
+  const byName = new Map(items.map((i) => [i.name, i]));
+  const t = trainingSet(dataset, byName, vocabulary(items));
+  return { ...trainLR(t.x, t.y), sim: t.sim, real: t.real };
+}
+
+// Recommendation: a never-ordered, never-recommended NEW_MENU item without disliked ingredients,
+// ranked by P(ชอบ) = σ(w0 + w1·s1 + w2·s2 + w3·s3).
+export function recommendMenu({ nickname, profile, rows, dataset, model }, newItems = NEW_MENU, items = ALL_ITEMS) {
+  const byName = new Map(items.map((i) => [i.name, i]));
+  const vocab = vocabulary(items);
+  const seen = new Set();
+  for (const r of rows) {
+    r.cart_items.forEach((n) => seen.add(n));
+    if (r.recommended_menu) seen.add(r.recommended_menu);
   }
-  for (const ing of liked) weight.set(ing, (weight.get(ing) || 0) + 1);
+  const disliked = new Set(profile ? profile.disliked : []);
 
   let best = null;
-  let bestScore = 0;
-  for (const item of menu) {
-    if (ordered.has(item.name) || item.ingredients.some((ing) => disliked.has(ing))) continue;
-    const score = item.ingredients.reduce((s, ing) => s + (weight.get(ing) || 0), 0);
-    if (score > bestScore) {
-      best = item;
-      bestScore = score;
-    }
+  for (const item of newItems) {
+    if (seen.has(item.name) || item.ingredients.some((i) => disliked.has(i))) continue;
+    const s = features(nickname, profile, rows, item, dataset, byName, vocab);
+    const p = probability(model.w, s);
+    if (!best || p > best.p) best = { item, p, s };
   }
   if (!best) return null;
-  const reasons = best.ingredients
-    .filter((ing) => weight.get(ing) > 0)
-    .sort((a, b) => weight.get(b) - weight.get(a)) // stable: ties keep ingredient order
+
+  const u = tasteVector(profile, rows, byName, vocab);
+  const weightOf = (ing) => u[vocab.indexOf(ing)];
+  const reasons = best.item.ingredients
+    .filter((ing) => weightOf(ing) > 0)
+    .sort((a, b) => weightOf(b) - weightOf(a))
     .slice(0, 3);
-  return { item: best, reasons };
+  const because = best.s[1] > 0 ? collabScore(nickname, likedSet(rows), best.item.name, dataset.orders).from : null;
+  return { ...best, reasons, because };
 }
