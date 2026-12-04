@@ -5,11 +5,12 @@ var ORDER_HEADER = [
   "timestamp", "nickname",
   "predicted_menu", "predicted_said", "predicted_in_cart",
   "recommended_menu", "recommended_said", "recommended_in_cart",
-  "cart_items",
+  "cart_items", "source",
 ];
 var PROFILES = "profiles";
-var PROFILE_HEADER = ["timestamp", "nickname", "liked", "disliked"];
+var PROFILE_HEADER = ["timestamp", "nickname", "liked", "disliked", "source"];
 var SEP = ", ";
+var VERSION = 3;
 
 function tab_(name, header) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -17,8 +18,15 @@ function tab_(name, header) {
   if (!sh) {
     sh = ss.insertSheet(name);
     sh.appendRow(header);
+  } else if (sh.getLastColumn() < header.length) {
+    // tab made by an older version: add the missing header cells
+    sh.getRange(1, 1, 1, header.length).setValues([header]);
   }
   return sh;
+}
+
+function source_(s) {
+  return s === "sim" ? "sim" : "real";
 }
 
 function norm_(x) {
@@ -62,6 +70,7 @@ function orderRow_(d, now) {
     bool_(d.recommended_said),
     bool_(d.recommended_in_cart),
     text_(cart.join(SEP)),
+    source_(d.source),
   ];
 }
 
@@ -69,7 +78,25 @@ function profileRow_(d, now) {
   var nickname = norm_(d.nickname);
   var liked = list_(d.liked);
   if (!nickname || liked.length < 1 || liked.length > 3) return null;
-  return [now, text_(nickname), text_(liked.join(SEP)), text_(list_(d.disliked).join(SEP))];
+  return [now, text_(nickname), text_(liked.join(SEP)), text_(list_(d.disliked).join(SEP)), source_(d.source)];
+}
+
+// Everyone's rows, for training the recommender in the browser. Blank source = real.
+function all_(orderRows, profileRows) {
+  return {
+    orders: orderRows.map(function (r) {
+      return {
+        nickname: norm_(r[1]),
+        recommended_menu: String(r[5] == null ? "" : r[5]),
+        recommended_said: bool_(r[6]),
+        cart_items: split_(r[8]),
+        source: source_(r[9]),
+      };
+    }),
+    profiles: profileRows.map(function (r) {
+      return { nickname: norm_(r[1]), liked: split_(r[2]), disliked: split_(r[3]), source: source_(r[4]) };
+    }),
+  };
 }
 
 // Rows come from getValues() without headers; the ' prefix is not returned.
@@ -84,7 +111,7 @@ function history_(orderRows, profileRows, name) {
   return { carts: carts, profile: profile };
 }
 
-// GET ?name=<nickname>  ->  {"ok": true, "carts": [[...], ...], "profile": {...} | null}
+// GET ?name=<nickname>  ->  {"ok", "version": 3, "carts", "profile", "all": {"orders", "profiles"}}
 function doGet(e) {
   try {
     var name = norm_(e && e.parameter && e.parameter.name);
@@ -92,7 +119,7 @@ function doGet(e) {
     var orders = tab_(ORDERS, ORDER_HEADER).getDataRange().getValues().slice(1);
     var profiles = tab_(PROFILES, PROFILE_HEADER).getDataRange().getValues().slice(1);
     var h = history_(orders, profiles, name);
-    return json_({ ok: true, carts: h.carts, profile: h.profile });
+    return json_({ ok: true, version: VERSION, carts: h.carts, profile: h.profile, all: all_(orders, profiles) });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
   }
