@@ -1,5 +1,5 @@
 import { MENU } from "./menu.js";
-import { normalizeName, allIngredients, predictMenu, recommendMenu } from "./recommend.js";
+import { normalizeName, allIngredients, predictMenu, recommendMenu, buildModel } from "./recommend.js";
 import { toggleCart, canCheckout, buildOrder } from "./order.js";
 import { fetchHistory, saveProfile, saveOrder } from "./api.js";
 
@@ -33,7 +33,8 @@ function reset() {
   hideError();
   s = {
     nickname: "", carts: [], profile: null,
-    prediction: null, recommendation: null,
+    all: { orders: [], profiles: [] }, model: null, rows: [],
+    prediction: null, predictionInfo: null, recommendation: null,
     answers: { predicted: null, recommended: null },
     cart: [], liked: [], disliked: [],
   };
@@ -46,8 +47,10 @@ function reset() {
 async function loadHistory() {
   show("screen-loading");
   try {
-    const { carts, profile } = await fetchHistory(s.nickname);
+    const { carts, profile, all } = await fetchHistory(s.nickname);
     s.carts = carts;
+    s.all = all;
+    s.model = buildModel(all);
     if (profile) startOrder(profile);
     else startOnboard();
   } catch (err) {
@@ -119,24 +122,63 @@ async function submitProfile() {
 
 // ---------- order ----------
 
+const pct = (p) => Math.round(p * 100) + "%";
+
 function startOrder(profile) {
   s.profile = profile;
-  s.prediction = predictMenu(s.carts, MENU);
-  s.recommendation = recommendMenu(s.carts, profile, MENU);
+  // the person's own rows, oldest first; an old Apps Script without "all" gives carts only
+  s.rows = s.all.orders.length
+    ? s.all.orders.filter((r) => r.nickname === s.nickname)
+    : s.carts.map((c) => ({ nickname: s.nickname, cart_items: c, recommended_menu: "", recommended_said: "", source: "real" }));
+  s.predictionInfo = predictMenu(s.carts);
+  s.prediction = s.predictionInfo ? s.predictionInfo.item : null;
+  s.recommendation = recommendMenu({
+    nickname: s.nickname, profile, rows: s.rows, dataset: s.all, model: s.model,
+  });
 
   $("card-predict").hidden = !s.prediction;
   if (s.prediction) {
-    $("predict-name").textContent = s.prediction.name;
+    $("predict-name").textContent = `${s.prediction.name} · ${pct(s.predictionInfo.p)}`;
     $("predict-ingredients").textContent = s.prediction.ingredients.join(", ");
   }
-  $("card-recommend").hidden = !s.recommendation;
-  if (s.recommendation) {
-    $("recommend-name").textContent = s.recommendation.item.name;
-    $("recommend-ingredients").textContent = s.recommendation.item.ingredients.join(", ");
-    $("recommend-reason").textContent = `มี ${s.recommendation.reasons.join(", ")} เหมือนที่คุณชอบ`;
+  const r = s.recommendation;
+  $("card-recommend").hidden = !r;
+  if (r) {
+    $("recommend-name").textContent = r.item.name;
+    $("recommend-p").textContent = `น่าจะชอบ ${pct(r.p)}`;
+    $("recommend-ingredients").textContent = r.item.ingredients.join(", ");
+    $("recommend-reason").textContent = r.reasons.length ? `มี ${r.reasons.join(", ")} เหมือนที่คุณชอบ` : "";
+    $("recommend-because").textContent = r.because ? `คนที่ชอบ ${r.because} ก็ชอบเมนูนี้` : "";
   }
+  renderHow();
   renderOrder();
   show("screen-order");
+}
+
+function renderHow() {
+  const m = s.model;
+  const f = (x) => x.toFixed(2);
+  const lines = [
+    `P(ชอบ) = σ(w0 + w1·s1 + w2·s2 + w3·s3)`,
+    `w0 = ${f(m.w[0])}, w1 = ${f(m.w[1])}, w2 = ${f(m.w[2])}, w3 = ${f(m.w[3])}${m.fallback ? " (ค่าเริ่มต้น)" : ""}`,
+    `เรียนรู้จาก ${m.sim + m.real} คำตอบ (จำลอง ${m.sim} / จริง ${m.real})`,
+  ];
+  const r = s.recommendation;
+  if (r) {
+    lines.push(
+      `${r.item.name}: s1 ความชอบส่วนตัว = ${f(r.s[0])}, s2 คนที่ชอบเหมือนกัน = ${f(r.s[1])}, s3 ความนิยม = ${f(r.s[2])} → P = ${pct(r.p)}`,
+    );
+  }
+  if (s.predictionInfo) {
+    lines.push(`เมนูประจำ (น้ำหนัก 0.8^อายุ): ${s.predictionInfo.top.map((t) => `${t.item.name} ${pct(t.p)}`).join(", ")}`);
+  }
+  $("how-body").replaceChildren(
+    ...lines.map((t) => {
+      const li = document.createElement("li");
+      li.textContent = t;
+      return li;
+    }),
+  );
 }
 
 function answer(which, value) {

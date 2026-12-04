@@ -60,14 +60,21 @@
         <div id="card-recommend" class="card suggest" hidden>
           <p class="label">✨ เมนูใหม่ที่คิดว่าคุณจะชอบ</p>
           <h3 id="recommend-name"></h3>
+          <p id="recommend-p" class="prob"></p>
           <p id="recommend-ingredients" class="ingredients"></p>
           <p id="recommend-reason" class="reason"></p>
+          <p id="recommend-because" class="reason"></p>
           <div class="row">
             <button type="button" data-answer="recommended" data-value="true">ชอบ ใส่ตะกร้า</button>
             <button type="button" data-answer="recommended" data-value="false" class="secondary">ไม่ชอบ</button>
           </div>
         </div>
       </div>
+
+      <details id="how" class="how">
+        <summary>วิธีคำนวณ</summary>
+        <ul id="how-body"></ul>
+      </details>
 
       <div class="order-layout">
         <div>
