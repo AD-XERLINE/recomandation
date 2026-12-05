@@ -13,6 +13,9 @@ let doneTimer = null;
 
 function show(id) {
   SCREENS.forEach((x) => ($(x).hidden = x !== id));
+  // "change person" only while someone is signed in; reset() starts the next person
+  $("who").hidden = id !== "screen-onboard" && id !== "screen-order";
+  $("who-name").textContent = s.nickname;
 }
 
 function showError(message, retry) {
@@ -81,6 +84,7 @@ function renderChips() {
       }),
     );
   }
+  $("logout").disabled = busy;
   $("onboard-next").disabled = busy || s.liked.length < 1 || s.liked.length > 3;
 }
 
@@ -148,7 +152,6 @@ function startOrder(profile) {
     $("recommend-p").textContent = `น่าจะชอบ ${pct(r.p)}`;
     $("recommend-ingredients").textContent = r.item.ingredients.join(", ");
     $("recommend-reason").textContent = r.reasons.length ? `มี ${r.reasons.join(", ")} เหมือนที่คุณชอบ` : "";
-    $("recommend-because").textContent = r.because ? `คนที่ชอบ ${r.because} ก็ชอบเมนูนี้` : "";
   }
   renderHow();
   renderOrder();
@@ -246,6 +249,7 @@ function renderOrder() {
     (s.prediction && s.answers.predicted === null) || (s.recommendation && s.answers.recommended === null);
   $("checkout-hint").hidden = !unanswered;
   $("checkout").disabled = busy || !ready;
+  $("logout").disabled = busy;
 }
 
 async function checkout() {
@@ -292,5 +296,6 @@ document.querySelectorAll("[data-answer]").forEach((b) => {
 $("checkout").onclick = checkout;
 $("next").onclick = reset;
 $("error-back").onclick = reset;
+$("logout").onclick = reset;
 
 reset();

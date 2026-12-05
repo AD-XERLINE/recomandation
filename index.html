@@ -11,6 +11,8 @@
 <body>
   <main>
     <h1>🍨 ร้านไอติม</h1>
+    <p id="who" class="who" hidden>👤 <span id="who-name"></span>
+      <button id="logout" type="button" class="link">เปลี่ยนคน</button></p>
 
     <div id="error" class="error" role="alert" hidden>
       <p id="error-msg"></p>
@@ -63,7 +65,6 @@
           <p id="recommend-p" class="prob"></p>
           <p id="recommend-ingredients" class="ingredients"></p>
           <p id="recommend-reason" class="reason"></p>
-          <p id="recommend-because" class="reason"></p>
           <div class="row">
             <button type="button" data-answer="recommended" data-value="true">ชอบ ใส่ตะกร้า</button>
             <button type="button" data-answer="recommended" data-value="false" class="secondary">ไม่ชอบ</button>
