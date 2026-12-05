@@ -5,15 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ร้านไอติม</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600&display=swap">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;700&family=Chonburi&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>🍨 ร้านไอติม</h1>
-    <p id="who" class="who" hidden>👤 <span id="who-name"></span>
-      <button id="logout" type="button" class="link">เปลี่ยนคน</button></p>
+  <!-- one cup drawing reused by every flavor; the scoop takes the flavor colour from `color` -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="cup" viewBox="0 0 120 120">
+      <g fill="currentColor">
+        <circle cx="60" cy="50" r="33"/>
+        <circle cx="32" cy="68" r="10"/><circle cx="48" cy="72" r="10"/>
+        <circle cx="64" cy="72" r="10"/><circle cx="80" cy="70" r="10"/><circle cx="90" cy="64" r="8"/>
+      </g>
+      <ellipse cx="47" cy="36" rx="10" ry="6" fill="#fff" opacity=".4" transform="rotate(-25 47 36)"/>
+      <rect x="58" y="26" width="9" height="3.5" rx="1.75" fill="#FFB627" transform="rotate(30 62 28)"/>
+      <rect x="74" y="42" width="9" height="3.5" rx="1.75" fill="#2FBF94" transform="rotate(-20 78 44)"/>
+      <rect x="40" y="52" width="9" height="3.5" rx="1.75" fill="#fff" transform="rotate(60 44 54)"/>
+      <path d="M22 72h76l-8 38a5 5 0 0 1-5 4H35a5 5 0 0 1-5-4z" fill="#FF4F7B"/>
+      <path d="M24 80h72l-1.7 8H25.7z" fill="#fff" opacity=".35"/>
+    </symbol>
+  </svg>
 
+  <header class="top">
+    <p class="brand"><svg class="brand-cup" style="color:#FF8FAB" aria-hidden="true"><use href="#cup"/></svg>ร้านไอติม</p>
+    <p id="who" class="who" hidden>
+      <span class="who-chip">👤 <span id="who-name"></span></span>
+      <button id="logout" type="button" class="ghost">เปลี่ยนคน</button>
+    </p>
+  </header>
+
+  <main>
     <div id="error" class="error" role="alert" hidden>
       <p id="error-msg"></p>
       <div class="row">
@@ -22,52 +44,86 @@
       </div>
     </div>
 
-    <section id="screen-name">
-      <form id="name-form">
-        <label for="nickname">ชื่อเล่นของคุณ</label>
-        <div class="row">
-          <input id="nickname" autocomplete="off" maxlength="40" placeholder="เช่น มิ้นท์">
-          <button type="submit">เริ่ม</button>
-        </div>
-        <p id="name-hint" class="hint" hidden>กรุณากรอกชื่อเล่น</p>
-      </form>
+    <section id="screen-name" class="hero">
+      <div class="hero-text">
+        <h1>วันนี้อยากกิน<br>ไอติมรสไหน?</h1>
+        <p class="lead">บอกชื่อเล่นของคุณ เราจะเดาเมนูประจำ และแนะนำรสใหม่ที่น่าจะถูกใจ</p>
+        <form id="name-form" class="name-form">
+          <label for="nickname">ชื่อเล่นของคุณ</label>
+          <div class="row">
+            <input id="nickname" autocomplete="off" maxlength="40" placeholder="เช่น มิ้นท์">
+            <button type="submit">เริ่มสั่ง</button>
+          </div>
+          <p id="name-hint" class="hint" hidden>กรุณากรอกชื่อเล่น</p>
+        </form>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="blob"></div>
+        <svg class="stack" viewBox="0 0 240 300">
+          <g class="s3"><circle cx="120" cy="70" r="46" fill="#8B5134"/><ellipse cx="102" cy="52" rx="13" ry="8" fill="#fff" opacity=".3" transform="rotate(-25 102 52)"/></g>
+          <g class="s2"><circle cx="82" cy="128" r="48" fill="#9FE3CF"/><circle cx="160" cy="128" r="48" fill="#FFC94A"/>
+            <circle cx="120" cy="120" r="44" fill="#9FE3CF"/></g>
+          <g class="s1"><circle cx="120" cy="160" r="58" fill="#FF8FAB"/>
+            <circle cx="72" cy="190" r="18" fill="#FF8FAB"/><circle cx="98" cy="198" r="18" fill="#FF8FAB"/>
+            <circle cx="126" cy="200" r="18" fill="#FF8FAB"/><circle cx="154" cy="196" r="18" fill="#FF8FAB"/><circle cx="174" cy="186" r="15" fill="#FF8FAB"/>
+            <ellipse cx="96" cy="136" rx="16" ry="9" fill="#fff" opacity=".4" transform="rotate(-25 96 136)"/></g>
+          <g class="sprinkles">
+            <rect x="110" y="112" width="14" height="5" rx="2.5" fill="#FFB627" transform="rotate(30 117 114)"/>
+            <rect x="140" y="150" width="14" height="5" rx="2.5" fill="#2FBF94" transform="rotate(-20 147 152)"/>
+            <rect x="90" y="166" width="14" height="5" rx="2.5" fill="#fff" transform="rotate(60 97 168)"/>
+            <rect x="150" y="104" width="14" height="5" rx="2.5" fill="#fff" transform="rotate(-50 157 106)"/>
+            <rect x="60" y="120" width="14" height="5" rx="2.5" fill="#FFB627" transform="rotate(10 67 122)"/>
+          </g>
+          <path d="M52 196h136l-14 86a8 8 0 0 1-8 7H74a8 8 0 0 1-8-7z" fill="#FF4F7B"/>
+          <path d="M55 212h130l-2.6 14H57.6z" fill="#fff" opacity=".35"/>
+          <text x="120" y="262" text-anchor="middle" font-family="Chonburi" font-size="22" fill="#fff">ไอติม</text>
+        </svg>
+      </div>
     </section>
 
-    <section id="screen-loading" hidden>
+    <section id="screen-loading" class="loading" hidden>
+      <svg class="loading-cup" style="color:#9FE3CF" aria-hidden="true"><use href="#cup"/></svg>
       <p>กำลังโหลด…</p>
     </section>
 
-    <section id="screen-onboard" hidden>
+    <section id="screen-onboard" class="panel onboard" hidden>
       <h2>ยินดีต้อนรับ <span id="onboard-name"></span> 👋</h2>
-      <p>ครั้งแรกใช่ไหม? บอกเราหน่อยว่าชอบอะไร</p>
-      <h3>ชอบวัตถุดิบไหนบ้าง (เลือก 1–3)</h3>
+      <p class="lead">ครั้งแรกใช่ไหม? บอกเราหน่อยว่าชอบอะไร</p>
+      <h3>ชอบวัตถุดิบไหนบ้าง <span class="muted">เลือก 1–3 อย่าง</span></h3>
       <div id="chips-liked" class="chips"></div>
       <p id="liked-hint" class="hint" hidden>เลือกได้สูงสุด 3</p>
-      <h3>ไม่ทาน / แพ้ <span class="muted">(ไม่บังคับ)</span></h3>
+      <h3>ไม่ทาน / แพ้ <span class="muted">ไม่บังคับ</span></h3>
       <div id="chips-disliked" class="chips"></div>
       <button id="onboard-next" type="button" disabled>ต่อไป</button>
     </section>
 
     <section id="screen-order" hidden>
       <div class="suggestions">
-        <div id="card-predict" class="card suggest" hidden>
-          <p class="label">🔮 เมนูประจำของคุณ</p>
-          <h3 id="predict-name"></h3>
-          <p id="predict-ingredients" class="ingredients"></p>
-          <div class="row">
-            <button type="button" data-answer="predicted" data-value="true">ใช่ ใส่ตะกร้า</button>
-            <button type="button" data-answer="predicted" data-value="false" class="secondary">ไม่ใช่</button>
+        <div id="card-predict" class="suggest predict" hidden>
+          <div id="predict-art" class="art"></div>
+          <div class="suggest-body">
+            <p class="label">🔮 เมนูประจำของคุณ</p>
+            <h3 id="predict-name"></h3>
+            <p id="predict-p" class="prob"></p>
+            <p id="predict-ingredients" class="ingredients"></p>
+            <div class="row">
+              <button type="button" data-answer="predicted" data-value="true">ใช่ ใส่ตะกร้า</button>
+              <button type="button" data-answer="predicted" data-value="false" class="secondary">ไม่ใช่</button>
+            </div>
           </div>
         </div>
-        <div id="card-recommend" class="card suggest" hidden>
-          <p class="label">✨ เมนูใหม่ที่คิดว่าคุณจะชอบ</p>
-          <h3 id="recommend-name"></h3>
-          <p id="recommend-p" class="prob"></p>
-          <p id="recommend-ingredients" class="ingredients"></p>
-          <p id="recommend-reason" class="reason"></p>
-          <div class="row">
-            <button type="button" data-answer="recommended" data-value="true">ชอบ ใส่ตะกร้า</button>
-            <button type="button" data-answer="recommended" data-value="false" class="secondary">ไม่ชอบ</button>
+        <div id="card-recommend" class="suggest recommend" hidden>
+          <div id="recommend-art" class="art"></div>
+          <div class="suggest-body">
+            <p class="label">✨ เมนูใหม่ที่คิดว่าคุณจะชอบ</p>
+            <h3 id="recommend-name"></h3>
+            <p id="recommend-p" class="prob"></p>
+            <p id="recommend-ingredients" class="ingredients"></p>
+            <p id="recommend-reason" class="reason"></p>
+            <div class="row">
+              <button type="button" data-answer="recommended" data-value="true">ชอบ ใส่ตะกร้า</button>
+              <button type="button" data-answer="recommended" data-value="false" class="secondary">ไม่ชอบ</button>
+            </div>
           </div>
         </div>
       </div>
@@ -83,16 +139,17 @@
           <div id="menu" class="grid"></div>
         </div>
         <aside class="cart" aria-label="ตะกร้า">
-          <h2>🛒 ตะกร้า (<span id="cart-count">0</span>)</h2>
+          <h2>🛒 ตะกร้า <span class="count" id="cart-count">0</span></h2>
           <ul id="cart-list"></ul>
-          <p id="cart-empty" class="muted">ยังไม่มีของในตะกร้า</p>
+          <p id="cart-empty" class="muted">ยังไม่มีของในตะกร้า เลือกรสที่ชอบได้เลย</p>
           <p id="checkout-hint" class="hint" hidden>ตอบการ์ดด้านบนก่อนยืนยัน</p>
           <button id="checkout" type="button" disabled>ยืนยันสั่ง</button>
         </aside>
       </div>
     </section>
 
-    <section id="screen-done" hidden>
+    <section id="screen-done" class="panel done-panel" hidden>
+      <svg class="done-cup" style="color:#FFC94A" aria-hidden="true"><use href="#cup"/></svg>
       <p class="done">สั่งแล้ว ✓</p>
       <ul id="done-list"></ul>
       <button id="next" type="button">คนถัดไป</button>

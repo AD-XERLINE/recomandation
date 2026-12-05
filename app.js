@@ -1,4 +1,4 @@
-import { MENU } from "./menu.js";
+import { MENU, ALL_ITEMS } from "./menu.js";
 import { normalizeName, allIngredients, predictMenu, recommendMenu, buildModel } from "./recommend.js";
 import { toggleCart, canCheckout, buildOrder } from "./order.js";
 import { fetchHistory, saveProfile, saveOrder } from "./api.js";
@@ -6,6 +6,40 @@ import { fetchHistory, saveProfile, saveOrder } from "./api.js";
 const $ = (id) => document.getElementById(id);
 const SCREENS = ["screen-name", "screen-loading", "screen-onboard", "screen-order", "screen-done"];
 const INGREDIENTS = allIngredients(); // MENU and NEW_MENU, so NEW_MENU-only ingredients can be disliked
+
+// Scoop colour of the placeholder cup, by the item's first ingredient.
+const FLAVOR = {
+  "ช็อกโกแลต": "#8B5134", "สตรอว์เบอร์รี": "#FF8FAB", "ชาเขียว": "#9CCB6B", "ชาไทย": "#F29B4B",
+  "กะทิ": "#F3E3C8", "วานิลลา": "#FBE3A6", "คาราเมล": "#D99A4E", "มินต์": "#9FE3CF",
+  "มะม่วง": "#FFC94A", "เลมอน": "#FFE873", "โฮจิฉะ": "#B9825A", "เอิร์ลเกรย์": "#B7A6D8",
+  "ใบเตย": "#7DCB86", "เนยถั่ว": "#D7A16A", "พิสตาชิโอ": "#B9D58C", "กาแฟ": "#8A5A3C",
+  "เสาวรส": "#FFB627", "เผือก": "#B79BD8", "น้ำผึ้ง": "#F7C04A",
+};
+
+// Flavor picture: a photo if menu.js gives the item an `img`, else the cup drawing in its colour.
+function art(item, box = document.createElement("div")) {
+  box.className = "art";
+  box.replaceChildren();
+  const c = FLAVOR[item.ingredients[0]] || "#FF8FAB";
+  box.style.setProperty("--c", c);
+  if (item.img) {
+    const img = document.createElement("img");
+    img.src = item.img;
+    img.alt = item.name;
+    box.append(img);
+  } else {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.color = c;
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#cup");
+    svg.append(use);
+    box.append(svg);
+  }
+  return box;
+}
+
+const byName = (name) => ALL_ITEMS.find((x) => x.name === name);
 
 let s; // session state, rebuilt by reset()
 let busy = false;
@@ -142,12 +176,15 @@ function startOrder(profile) {
 
   $("card-predict").hidden = !s.prediction;
   if (s.prediction) {
-    $("predict-name").textContent = `${s.prediction.name} · ${pct(s.predictionInfo.p)}`;
+    art(s.prediction, $("predict-art"));
+    $("predict-name").textContent = s.prediction.name;
+    $("predict-p").textContent = `เดาว่าใช่ ${pct(s.predictionInfo.p)}`;
     $("predict-ingredients").textContent = s.prediction.ingredients.join(", ");
   }
   const r = s.recommendation;
   $("card-recommend").hidden = !r;
   if (r) {
+    art(r.item, $("recommend-art"));
     $("recommend-name").textContent = r.item.name;
     $("recommend-p").textContent = `น่าจะชอบ ${pct(r.p)}`;
     $("recommend-ingredients").textContent = r.item.ingredients.join(", ");
@@ -217,7 +254,7 @@ function renderOrder() {
         s.cart = toggleCart(s.cart, item.name);
         renderOrder();
       };
-      card.append(h, p, b);
+      card.append(art(item), h, p, b);
       return card;
     }),
   );
@@ -239,7 +276,7 @@ function renderOrder() {
         s.cart = toggleCart(s.cart, name);
         renderOrder();
       };
-      li.append(span, rm);
+      li.append(...(byName(name) ? [art(byName(name))] : []), span, rm);
       return li;
     }),
   );
