@@ -225,3 +225,15 @@ button.link:hover:not(:disabled) { background: none; color: var(--berry-dark); }
   .grid { grid-template-columns: 1fr 1fr; gap: 12px; }
   .card button { padding: 8px 12px; font-size: .9rem; }
 }
+
+/* menu page: waffle-cone grid on mint milk, with soft scoop-coloured glows */
+body:has(#screen-order:not([hidden])) {
+  background:
+    radial-gradient(circle at 92% 8%, rgba(255, 143, 171, .35), transparent 28%),
+    radial-gradient(circle at 4% 60%, rgba(255, 201, 74, .30), transparent 30%),
+    radial-gradient(circle at 70% 100%, rgba(159, 227, 207, .55), transparent 35%),
+    repeating-linear-gradient(45deg, rgba(214, 160, 100, .13) 0 2px, transparent 2px 28px),
+    repeating-linear-gradient(-45deg, rgba(214, 160, 100, .13) 0 2px, transparent 2px 28px),
+    #F3FBF7;
+  background-attachment: fixed;
+}
