@@ -135,6 +135,7 @@ button.link:hover:not(:disabled) { background: none; color: var(--berry-dark); }
   border: 2px solid var(--line); background: #fff; flex: none;
 }
 .chip:hover:not(:disabled) { background: var(--pink-tint); border-color: var(--berry); }
+.chip:disabled { text-decoration: line-through; }
 .chip[aria-pressed="true"] { background: var(--berry-btn); border-color: var(--berry-btn); color: #fff; }
 .chip[aria-pressed="true"]::before { content: "✓"; display: grid; place-items: center; font-size: .75rem; color: var(--berry-btn); border-color: #fff; }
 #chips-disliked .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); }

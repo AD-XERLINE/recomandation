@@ -104,7 +104,7 @@ function startOnboard() {
 }
 
 function renderChips() {
-  for (const [group, list] of [["liked", s.liked], ["disliked", s.disliked]]) {
+  for (const [group, list, other] of [["liked", s.liked, s.disliked], ["disliked", s.disliked, s.liked]]) {
     const box = $("chips-" + group);
     box.replaceChildren(
       ...INGREDIENTS.map((ing) => {
@@ -113,6 +113,9 @@ function renderChips() {
         b.className = "chip";
         b.textContent = ing;
         b.setAttribute("aria-pressed", String(list.includes(ing)));
+        // an ingredient is either liked or disliked: picked in one group, it is locked in the other
+        b.disabled = other.includes(ing);
+        if (b.disabled) b.title = group === "liked" ? "เลือกไว้ว่าไม่ทานแล้ว" : "เลือกไว้ว่าชอบแล้ว";
         b.onclick = () => pickChip(group, ing);
         return b;
       }),
@@ -123,7 +126,6 @@ function renderChips() {
 }
 
 function pickChip(group, ing) {
-  const other = group === "liked" ? "disliked" : "liked";
   if (s[group].includes(ing)) {
     s[group] = s[group].filter((x) => x !== ing);
   } else if (group === "liked" && s.liked.length >= 3) {
@@ -131,7 +133,6 @@ function pickChip(group, ing) {
     return;
   } else {
     s[group] = [...s[group], ing];
-    s[other] = s[other].filter((x) => x !== ing);
   }
   $("liked-hint").hidden = true;
   renderChips();
