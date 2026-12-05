@@ -26,6 +26,7 @@ function art(item, box = document.createElement("div")) {
     const img = document.createElement("img");
     img.src = item.img;
     img.alt = item.name;
+    img.loading = "lazy";
     box.append(img);
   } else {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

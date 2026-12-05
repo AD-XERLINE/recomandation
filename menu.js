@@ -39,4 +39,8 @@ export const NEW_MENU = [
   { name: "Caramel Macadamia", ingredients: ["คาราเมล", "แมคคาเดเมีย", "วานิลลา"] },
 ];
 
+// Photos live in img/ named exactly like the menu item, e.g. img/Thai Tea.jpg.
+// NEW_MENU has no photos yet, so those items show the drawn cup instead.
+for (const item of MENU) item.img = "img/" + encodeURIComponent(item.name) + ".jpg";
+
 export const ALL_ITEMS = [...MENU, ...NEW_MENU];
