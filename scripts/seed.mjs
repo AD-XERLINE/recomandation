@@ -21,8 +21,8 @@ async function getJson(url, options) {
 }
 
 const state = await getJson(API_URL + "?name=sim_01");
-if (state.version !== 3) {
-  console.error("deploy Code.gs v3 first (Manage deployments > edit > New version)");
+if (state.version !== 4) {
+  console.error("deploy Code.gs v4 first (Manage deployments > edit > New version)");
   process.exit(1);
 }
 const isSim = (x) => x.nickname.startsWith("sim_");

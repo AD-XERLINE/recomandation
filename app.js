@@ -1,10 +1,11 @@
 import { MENU, ALL_ITEMS } from "./menu.js";
 import { normalizeName, allIngredients, predictMenu, recommendMenu, buildModel } from "./recommend.js";
 import { toggleCart, canCheckout, buildOrder } from "./order.js";
-import { fetchHistory, saveProfile, saveOrder } from "./api.js";
+import { fetchHistory, fetchAll, saveProfile, saveOrder } from "./api.js";
+import { weekday, expectedVisitors, itemDemand, prepPlan, launchRanking } from "./forecast.js";
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ["screen-name", "screen-loading", "screen-onboard", "screen-order", "screen-done"];
+const SCREENS = ["screen-name", "screen-loading", "screen-onboard", "screen-order", "screen-done", "screen-admin"];
 const INGREDIENTS = allIngredients(); // MENU and NEW_MENU, so NEW_MENU-only ingredients can be disliked
 
 // Scoop colour of the placeholder cup, by the item's first ingredient.
@@ -50,6 +51,7 @@ function show(id) {
   SCREENS.forEach((x) => ($(x).hidden = x !== id));
   // "change person" only while someone is signed in; reset() starts the next person
   $("who").hidden = id !== "screen-onboard" && id !== "screen-order";
+  $("admin-open").hidden = id !== "screen-name";
   $("who-name").textContent = s.nickname;
 }
 
@@ -316,6 +318,104 @@ async function checkout() {
   }
 }
 
+// ---------- back office ----------
+
+const DAYS = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"];
+let admin = null; // {byUser, launch}, loaded once per visit to the screen
+
+function todayInput() {
+  const d = new Date(Date.now() + 7 * 3600000); // Bangkok date
+  return d.toISOString().slice(0, 10);
+}
+
+async function openAdmin() {
+  show("screen-loading");
+  try {
+    const all = await fetchAll();
+    const byUser = new Map();
+    for (const r of all.orders) {
+      if (!byUser.has(r.nickname)) byUser.set(r.nickname, []);
+      byUser.get(r.nickname).push(r);
+    }
+    admin = { byUser, launch: launchRanking(all, buildModel(all).w) };
+    if (!$("admin-date").value) $("admin-date").value = todayInput();
+    renderAdmin();
+    show("screen-admin");
+  } catch (err) {
+    showError(err.message, openAdmin);
+  }
+}
+
+function cell(text, className) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  if (className) td.className = className;
+  return td;
+}
+
+function renderAdmin() {
+  if (!admin) return;
+  const value = $("admin-date").value || todayInput();
+  const date = new Date(value + "T12:00:00+07:00");
+  const { total, week } = expectedVisitors(admin.byUser, date);
+  $("admin-visitors").textContent = total.toFixed(1);
+  const max = Math.max(...week, 0.0001);
+  const today = weekday(date);
+  $("admin-week").replaceChildren(
+    ...week.map((v, d) => {
+      const bar = document.createElement("div");
+      bar.className = "week-day" + (d === today ? " today" : "");
+      bar.innerHTML = `<span class="week-n"></span><span class="week-bar"></span><span class="week-label"></span>`;
+      bar.querySelector(".week-n").textContent = v.toFixed(1);
+      bar.querySelector(".week-bar").style.height = `${Math.round((v / max) * 100)}%`;
+      bar.querySelector(".week-label").textContent = DAYS[d];
+      return bar;
+    }),
+  );
+
+  // an emptied box is NaN, so prepPlan falls back to its default instead of reading 0
+  const field = (id) => ($(id).value === "" ? NaN : Number($(id).value));
+  const plan = prepPlan(itemDemand(admin.byUser, date), {
+    k: field("admin-k"),
+    perTub: field("admin-per-tub"),
+    buffer: field("admin-buffer") / 100,
+  });
+  $("admin-plan").replaceChildren(
+    ...plan.map((p) => {
+      const tr = document.createElement("tr");
+      if (!p.putOut) tr.className = "off";
+      const pic = document.createElement("td");
+      pic.append(art(p.item));
+      tr.append(
+        pic,
+        cell(p.item.name, "name"),
+        cell(`${(p.share * 100).toFixed(1)}%`, "num"),
+        cell(p.expected.toFixed(1), "num"),
+        cell(p.putOut ? String(p.tubs) : "–", "num"),
+        cell(p.putOut ? "✅ วาง" : "ไม่ต้องวาง", "status"),
+      );
+      return tr;
+    }),
+  );
+
+  $("admin-launch").replaceChildren(
+    ...admin.launch.map((x, i) => {
+      const li = document.createElement("li");
+      if (i === 0) li.className = "best";
+      li.append(art(x.item));
+      const text = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = x.item.name + (i === 0 ? " · แนะนำเปิดตัว" : "");
+      const meta = document.createElement("span");
+      meta.className = "muted";
+      meta.textContent = `แฟนที่คาดไว้ ${x.fans.toFixed(1)} คน (${Math.round(x.share * 100)}% ของลูกค้า) · ${x.item.ingredients.join(", ")}`;
+      text.append(name, meta);
+      li.append(text);
+      return li;
+    }),
+  );
+}
+
 // ---------- wiring ----------
 
 $("name-form").onsubmit = (e) => {
@@ -336,5 +436,8 @@ $("checkout").onclick = checkout;
 $("next").onclick = reset;
 $("error-back").onclick = reset;
 $("logout").onclick = reset;
+$("admin-open").onclick = openAdmin;
+$("admin-back").onclick = reset;
+["admin-date", "admin-k", "admin-per-tub", "admin-buffer"].forEach((id) => ($(id).oninput = renderAdmin));
 
 reset();

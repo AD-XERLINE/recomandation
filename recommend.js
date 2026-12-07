@@ -14,23 +14,29 @@ export function allIngredients(menu = ALL_ITEMS) {
 }
 
 // Prediction: each order weighs 0.8^age (age 0 = latest cart); P(item) = its weight / total weight.
-export function predictMenu(pastCarts, items = ALL_ITEMS) {
+// Recency-weighted share of each item over past carts: weight 0.8^age (age 0 = latest cart), shares sum to 1.
+export function menuShares(pastCarts, items = ALL_ITEMS) {
   const known = new Set(items.map((i) => i.name));
   const weight = new Map();
-  const lastCart = new Map();
   const n = pastCarts.length;
   pastCarts.forEach((cart, k) => {
     for (const name of cart) {
-      if (!known.has(name)) continue;
-      weight.set(name, (weight.get(name) || 0) + DECAY ** (n - 1 - k));
-      lastCart.set(name, k);
+      if (known.has(name)) weight.set(name, (weight.get(name) || 0) + DECAY ** (n - 1 - k));
     }
   });
   const total = [...weight.values()].reduce((a, b) => a + b, 0);
-  if (total === 0) return null;
+  for (const [name, w] of weight) weight.set(name, w / total);
+  return weight;
+}
+
+export function predictMenu(pastCarts, items = ALL_ITEMS) {
+  const share = menuShares(pastCarts, items);
+  if (share.size === 0) return null;
+  const lastCart = new Map();
+  pastCarts.forEach((cart, k) => cart.forEach((name) => lastCart.set(name, k)));
   const ranked = items
-    .filter((i) => weight.has(i.name))
-    .map((item, order) => ({ item, p: weight.get(item.name) / total, last: lastCart.get(item.name), order }))
+    .filter((i) => share.has(i.name))
+    .map((item, order) => ({ item, p: share.get(item.name), last: lastCart.get(item.name), order }))
     .sort((a, b) => b.p - a.p || b.last - a.last || a.order - b.order);
   const top = ranked.slice(0, 3).map(({ item, p }) => ({ item, p }));
   return { item: top[0].item, p: top[0].p, top };

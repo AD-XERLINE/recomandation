@@ -30,6 +30,19 @@ export async function fetchHistory(nickname) {
   return { carts: data.carts || [], profile: data.profile || null, all };
 }
 
+// Back office: everyone's rows. Needs Apps Script v4 (it returns timestamps and answers ?all=1).
+export async function fetchAll() {
+  const old = "ต้อง deploy Apps Script เวอร์ชัน 4 ก่อนใช้หน้าหลังบ้าน";
+  let data;
+  try {
+    data = await call(API_URL + "?all=1");
+  } catch (err) {
+    throw new Error(err.message === "missing name" ? old : err.message);
+  }
+  if (!(data.version >= 4) || !data.all) throw new Error(old);
+  return data.all;
+}
+
 export async function saveProfile({ nickname, liked, disliked }) {
   await post({ type: "profile", nickname, liked, disliked, source: "real" });
 }

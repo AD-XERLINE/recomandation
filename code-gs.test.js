@@ -65,7 +65,28 @@ test("all_ maps rows to objects, blank source = real", () => {
     [[now, "u1", "", "", "", "N1", true, false, "A, B", ""], [now, "u2", "", "", "", "", "", "", "C", "sim"]],
     [[now, "u1", "x, y", "", "sim"]]));
   assert.deepEqual(a.orders, [
-    { nickname: "u1", recommended_menu: "N1", recommended_said: true, cart_items: ["A", "B"], source: "real" },
-    { nickname: "u2", recommended_menu: "", recommended_said: "", cart_items: ["C"], source: "sim" }]);
+    { timestamp: "1970-01-01T00:00:00.000Z", nickname: "u1", recommended_menu: "N1", recommended_said: true, cart_items: ["A", "B"], source: "real" },
+    { timestamp: "1970-01-01T00:00:00.000Z", nickname: "u2", recommended_menu: "", recommended_said: "", cart_items: ["C"], source: "sim" }]);
   assert.deepEqual(a.profiles, [{ nickname: "u1", liked: ["x", "y"], disliked: [], source: "sim" }]);
+});
+
+test("v4: sim rows keep their own timestamp; real or invalid ones get now", () => {
+  assert.equal(ctx.VERSION, 4);
+  const ts = "2026-10-14T13:00:00+07:00";
+  const o = { nickname: "a", cart_items: ["A"], timestamp: ts };
+  assert.equal(ctx.orderRow_({ ...o, source: "sim" }, now)[0], now); // only sim_ nicknames may backdate
+  assert.equal(ctx.orderRow_({ ...o, source: "real" }, now)[0], now);
+  assert.equal(ctx.orderRow_({ ...o, nickname: "sim_01", source: "sim", timestamp: "nope" }, now)[0], now);
+  assert.equal(ctx.orderRow_({ nickname: "sim_01", cart_items: ["A"], source: "sim" }, now)[0], now);
+  assert.equal(ctx.orderRow_({ ...o, nickname: "sim_01", source: "sim" }, now)[0].getTime(), Date.parse(ts));
+  const p = { nickname: "sim_01", liked: ["x"], timestamp: ts };
+  assert.equal(ctx.profileRow_({ ...p, source: "sim" }, now)[0].getTime(), Date.parse(ts));
+  assert.equal(ctx.profileRow_(p, now)[0], now);
+});
+
+test("v4: all_ returns the order timestamp as ISO, blank when the cell is not a date", () => {
+  const a = plain(ctx.all_(
+    [[new Date("2026-10-14T06:00:00Z"), "a", "", "", "", "", "", "", "X", "sim"], ["", "b", "", "", "", "", "", "", "Y", ""]], []));
+  assert.equal(a.orders[0].timestamp, "2026-10-14T06:00:00.000Z");
+  assert.equal(a.orders[1].timestamp, "");
 });

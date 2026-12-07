@@ -50,6 +50,54 @@ const PERSONAS = {
 const sigmoid = (z) => 1 / (1 + Math.exp(-z));
 const clamp = (x) => Math.max(-1, Math.min(1, x));
 
+// Visits fall in the 8 weeks Mon 2026-10-12 .. Sun 2026-12-06, shop hours 11:00-20:00 Thai time.
+export const SIM_START = Date.UTC(2026, 9, 12);
+export const SIM_WEEKS = 8;
+const HABIT_P = 0.65; // chance to come on a habit day in a given week
+const EXTRA_P = 0.08; // chance of one extra visit on another day in a given week
+const DAY_WEIGHT = [1, 1, 1, 1, 1, 2, 2]; // Mon..Sun; weekends are twice as likely to be a habit day
+const CART_TEMP = 5; // softmax(CART_TEMP * affinity) picks cart items
+const ANSWER_TEMP = 6; // sigmoid(ANSWER_TEMP * affinity - ANSWER_BIAS) answers a new-item suggestion
+const ANSWER_BIAS = 1; // a new item with nothing the user cares about leans "no" (27% yes), not a coin flip
+
+const pad = (n) => String(n).padStart(2, "0");
+function stamp(dayIndex, hour, minute) {
+  const d = new Date(SIM_START + dayIndex * 86400000);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(hour)}:${pad(minute)}:00+07:00`;
+}
+
+function pickWeighted(rand, weights) {
+  let r = rand() * weights.reduce((a, b) => a + b, 0);
+  let i = 0;
+  while (i < weights.length - 1 && (r -= weights[i]) > 0) i++;
+  return i;
+}
+
+// Day indexes (0 = 2026-10-12) of one user's visits, sorted.
+function schedule(rand) {
+  const w = [...DAY_WEIGHT];
+  const habits = [];
+  for (let n = rand() < 0.5 ? 2 : 1; n > 0; n--) {
+    const d = pickWeighted(rand, w);
+    habits.push(d);
+    w[d] = 0;
+  }
+  const days = [];
+  for (let week = 0; week < SIM_WEEKS; week++) {
+    for (const d of habits) if (rand() < HABIT_P) days.push(week * 7 + d);
+    if (rand() < EXTRA_P) {
+      const others = [0, 1, 2, 3, 4, 5, 6].filter((d) => !habits.includes(d));
+      days.push(week * 7 + others[Math.floor(rand() * others.length)]);
+    }
+  }
+  // everyone comes at least 3 times: fill missing habit days from the latest weeks
+  for (let week = SIM_WEEKS - 1; days.length < 3 && week >= 0; week--) {
+    const day = week * 7 + habits[0];
+    if (!days.includes(day)) days.push(day);
+  }
+  return days.sort((a, b) => a - b);
+}
+
 export function simulate(seed = 42) {
   const rand = mulberry32(seed);
   const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
@@ -63,35 +111,40 @@ export function simulate(seed = 42) {
     const nickname = `sim_${String(u + 1).padStart(2, "0")}`;
     const persona = names[u % names.length];
     const aff = {};
-    for (const ing of vocab) aff[ing] = clamp((PERSONAS[persona][ing] || 0) + (rand() * 0.4 - 0.2));
+    for (const ing of vocab) aff[ing] = clamp((PERSONAS[persona][ing] || 0) + (rand() * 0.2 - 0.1));
     const itemAff = (item) => item.ingredients.reduce((t, i) => t + aff[i], 0) / item.ingredients.length;
 
     const ranked = [...vocab].sort((a, b) => aff[b] - aff[a]);
     const liked = ranked.slice(0, int(2, 3));
     const disliked = rand() < 0.3 ? [ranked[ranked.length - 1]] : [];
-    profiles.push({ type: "profile", nickname, liked, disliked, source: "sim" });
+    const days = schedule(rand);
+    const times = days.map((d) => stamp(d, int(11, 19), int(0, 59)));
+    // the profile is filled in just before the first order, same day
+    const first = times[0];
+    const profileTime = first.replace(/T(\d\d)/, (_, h) => "T" + pad(Number(h) - 1));
+    profiles.push({ type: "profile", nickname, liked, disliked, source: "sim", timestamp: profileTime });
 
     const carts = [];
     const seen = new Set();
-    const visits = int(4, 10);
-    for (let v = 0; v < visits; v++) {
+    const okay = (item) => !item.ingredients.some((i) => disliked.includes(i));
+    for (let v = 0; v < days.length; v++) {
       const predicted = predictMenu(carts);
       const pred = predicted ? predicted.item.name : "";
 
       // a random eligible new item, not the model's pick, so the training data is unbiased
-      const eligible = NEW_MENU.filter((n) => !seen.has(n.name) && !n.ingredients.some((i) => disliked.includes(i)));
+      const eligible = NEW_MENU.filter((n) => !seen.has(n.name) && okay(n));
       const rec = eligible.length ? eligible[Math.floor(rand() * eligible.length)] : null;
-      const said = rec ? rand() < sigmoid(4 * itemAff(rec)) : "";
+      const said = rec ? rand() < sigmoid(ANSWER_TEMP * itemAff(rec) - ANSWER_BIAS) : "";
       if (rec) {
         stats[persona].shown++;
         if (said) stats[persona].liked++;
       }
 
-      // 1-3 regular items, softmax(3 * affinity), without replacement
+      // 1-3 regular items, softmax(CART_TEMP * affinity), without replacement, never a disliked ingredient
       const cart = [];
-      let pool = [...MENU];
-      for (let k = int(1, 3); k > 0; k--) {
-        const w = pool.map((it) => Math.exp(3 * itemAff(it)));
+      let pool = MENU.filter(okay);
+      for (let k = int(1, 3); k > 0 && pool.length; k--) {
+        const w = pool.map((it) => Math.exp(CART_TEMP * itemAff(it)));
         let r = rand() * w.reduce((a, b) => a + b, 0);
         let i = 0;
         while (i < pool.length - 1 && (r -= w[i]) > 0) i++;
@@ -112,6 +165,7 @@ export function simulate(seed = 42) {
         recommended_in_cart: rec ? cart.includes(rec.name) : "",
         cart_items: cart,
         source: "sim",
+        timestamp: times[v],
       });
       carts.push(cart);
       if (rec) seen.add(rec.name);
