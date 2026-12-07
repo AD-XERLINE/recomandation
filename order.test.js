@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toggleCart, canCheckout, buildOrder } from "./order.js";
+import { toggleCart, answerCart, canCheckout, buildOrder } from "./order.js";
 
 const P = { name: "A", ingredients: [] };
 const R = { item: { name: "B", ingredients: [] }, reasons: [] };
@@ -43,4 +43,11 @@ test("buildOrder leaves a hidden card's columns blank", () => {
       cart_items: ["C"],
     },
   );
+});
+
+test("answerCart: yes puts the card's item in the cart once; no takes it out", () => {
+  assert.deepEqual(answerCart(["C"], "B", true), ["C", "B"]);
+  assert.deepEqual(answerCart(["C", "B"], "B", true), ["C", "B"]);
+  assert.deepEqual(answerCart(["C", "B"], "B", false), ["C"]); // liked, then changed mind
+  assert.deepEqual(answerCart(["C"], "B", false), ["C"]);
 });

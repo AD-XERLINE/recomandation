@@ -2,6 +2,12 @@ export function toggleCart(cart, name) {
   return cart.includes(name) ? cart.filter((n) => n !== name) : [...cart, name];
 }
 
+// A card's answer decides whether its item is in the cart: yes adds it, no takes it out.
+export function answerCart(cart, name, yes) {
+  if (!yes) return cart.filter((n) => n !== name);
+  return cart.includes(name) ? cart : [...cart, name];
+}
+
 // Checkout needs a non-empty cart and an answer on every card that is shown.
 export function canCheckout({ cart, prediction, recommendation, answers }) {
   if (cart.length === 0) return false;

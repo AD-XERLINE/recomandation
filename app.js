@@ -1,6 +1,6 @@
 import { MENU, ALL_ITEMS } from "./menu.js";
 import { normalizeName, allIngredients, predictMenu, recommendMenu, buildModel } from "./recommend.js";
-import { toggleCart, canCheckout, buildOrder } from "./order.js";
+import { toggleCart, answerCart, canCheckout, buildOrder } from "./order.js";
 import { fetchHistory, fetchAll, saveProfile, saveOrder } from "./api.js";
 import { weekday, expectedVisitors, itemDemand, prepPlan, launchRanking } from "./forecast.js";
 
@@ -228,7 +228,7 @@ function renderHow() {
 function answer(which, value) {
   s.answers[which] = value;
   const item = which === "predicted" ? s.prediction : s.recommendation.item;
-  if (value && !s.cart.includes(item.name)) s.cart = [...s.cart, item.name];
+  s.cart = answerCart(s.cart, item.name, value);
   renderOrder();
 }
 
