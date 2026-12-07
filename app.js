@@ -375,7 +375,7 @@ function renderAdmin() {
 
   // an emptied box is NaN, so prepPlan falls back to its default instead of reading 0
   const field = (id) => ($(id).value === "" ? NaN : Number($(id).value));
-  const plan = prepPlan(itemDemand(admin.byUser, date), {
+  const plan = prepPlan(itemDemand(admin.byUser, date, field("admin-days")), {
     k: field("admin-k"),
     perTub: field("admin-per-tub"),
     buffer: field("admin-buffer") / 100,
@@ -397,6 +397,11 @@ function renderAdmin() {
       return tr;
     }),
   );
+  const out = plan.filter((p) => p.putOut);
+  const covered = out.reduce((s, p) => s + p.share, 0);
+  $("admin-coverage").textContent =
+    `รสที่วาง ${out.length} รส ครอบคลุม ${(covered * 100).toFixed(0)}% ของยอดที่คาดว่าจะขาย` +
+    (covered < 1 ? ` · รสที่ไม่ได้วางอาจทำให้เสียยอดราว ${(plan.reduce((s, p) => s + (p.putOut ? 0 : p.expected), 0)).toFixed(1)} ที่` : "");
 
   $("admin-launch").replaceChildren(
     ...admin.launch.map((x, i) => {
@@ -438,6 +443,6 @@ $("error-back").onclick = reset;
 $("logout").onclick = reset;
 $("admin-open").onclick = openAdmin;
 $("admin-back").onclick = reset;
-["admin-date", "admin-k", "admin-per-tub", "admin-buffer"].forEach((id) => ($(id).oninput = renderAdmin));
+["admin-date", "admin-days", "admin-k", "admin-per-tub", "admin-buffer"].forEach((id) => ($(id).oninput = renderAdmin));
 
 reset();

@@ -60,11 +60,11 @@ test("prepPlan: top k are put out, tubs round up with buffer, min 1", () => {
   assert.deepEqual(plan.map((p) => [p.putOut, p.tubs]), [[true, 2], [true, 1], [false, 0]]);
   assert.ok(prepPlan(demand, { k: 99 }).every((p) => p.putOut));
   assert.ok(prepPlan(demand, { k: 0 }).every((p) => !p.putOut));
-  assert.equal(prepPlan(demand, { k: 1, perTub: 0, buffer: 0.2 })[0].tubs, 2); // bad perTub falls back to 30
-  assert.equal(prepPlan(demand, { k: 1, perTub: NaN })[0].tubs, 2);
+  assert.equal(prepPlan(demand, { k: 1, perTub: 0, buffer: 0.2 })[0].tubs, 4); // bad perTub falls back to 10: ceil(31 × 1.2 / 10)
+  assert.equal(prepPlan(demand, { k: 1, perTub: NaN })[0].tubs, 4);
   // an emptied form box arrives as "" and falls back to the default, not 0
   assert.ok(prepPlan(demand, { k: "", perTub: "", buffer: "" }).every((p) => p.putOut));
-  assert.equal(prepPlan(demand, { k: "", buffer: "" })[0].tubs, 2);
+  assert.equal(prepPlan(demand, { k: "", buffer: "" })[0].tubs, 4);
 });
 
 test("launchRanking: the new item matching the users' taste leads; a dislike counts 0", () => {
@@ -79,4 +79,16 @@ test("launchRanking: the new item matching the users' taste leads; a dislike cou
   const hate = { ...like, disliked: [target.ingredients[0]] };
   const r2 = launchRanking({ orders, profiles: [hate] }, FALLBACK_W);
   assert.equal(r2.find((x) => x.item.name === target.name).fans, 0);
+});
+
+test("itemDemand over several days sums each day's chance; bad days fall back to 1", () => {
+  const byUser = new Map([["a", WED.map((t) => row("a", t, [A]))]]);
+  const wedDate = new Date("2026-12-09T12:00:00+07:00");
+  const sum = (d) => d.reduce((s, x) => s + x.expected, 0);
+  let chances = 0;
+  for (let d = 0; d < 7; d++) chances += visitChance(WED, d, wedDate);
+  assert.ok(Math.abs(sum(itemDemand(byUser, wedDate, 7)) - chances) < 1e-9); // one item per cart
+  assert.ok(Math.abs(itemDemand(byUser, wedDate, 7).reduce((s, x) => s + x.share, 0) - 1) < 1e-9);
+  assert.equal(sum(itemDemand(byUser, wedDate, 0)), sum(itemDemand(byUser, wedDate)));
+  assert.equal(sum(itemDemand(byUser, wedDate, NaN)), sum(itemDemand(byUser, wedDate)));
 });

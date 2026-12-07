@@ -31,6 +31,7 @@ export function visitChance(timestamps, d, today) {
   return Math.min(1, hits / weeks);
 }
 
+const num = (x, fallback, ok) => (Number.isFinite(x) && ok(x) ? x : fallback);
 const stamps = (rows) => rows.map((r) => r.timestamp || "");
 
 export function expectedVisitors(ordersByUser, date) {
@@ -42,13 +43,17 @@ export function expectedVisitors(ordersByUser, date) {
   return { total: week[weekday(date)], week };
 }
 
-// E[item] = Σ users P(visit) × recency share of the item × that user's average regular items per cart.
-export function itemDemand(ordersByUser, date) {
+// E[item] = Σ users Σ days P(visit) × recency share of the item × that user's average regular items per cart.
+// `days` covers date and the days after it; history is read as of `date`.
+export function itemDemand(ordersByUser, date, days = 1) {
+  days = Math.floor(num(days, 1, (x) => x >= 1));
   const regular = new Set(MENU.map((m) => m.name));
   const expected = new Map(MENU.map((m) => [m.name, 0]));
-  const d = weekday(date);
+  const first = weekday(date);
   for (const rows of ordersByUser.values()) {
-    const p = visitChance(stamps(rows), d, date);
+    const ts = stamps(rows);
+    let p = 0;
+    for (let i = 0; i < days; i++) p += visitChance(ts, (first + i) % 7, date);
     if (p === 0) continue;
     const carts = rows.map((r) => r.cart_items.filter((n) => regular.has(n))).filter((c) => c.length);
     if (carts.length === 0) continue;
@@ -60,12 +65,10 @@ export function itemDemand(ordersByUser, date) {
     .sort((a, b) => b.expected - a.expected);
 }
 
-const num = (x, fallback, ok) => (Number.isFinite(x) && ok(x) ? x : fallback);
-
 // Put out the top k items by expected servings; tubs = ceil(expected × (1 + buffer) / perTub), at least 1.
-export function prepPlan(demand, { k = 12, perTub = 30, buffer = 0.2 } = {}) {
+export function prepPlan(demand, { k = 12, perTub = 10, buffer = 0.2 } = {}) {
   k = Math.floor(num(k, 12, (x) => x >= 0));
-  perTub = num(perTub, 30, (x) => x > 0);
+  perTub = num(perTub, 10, (x) => x > 0);
   buffer = num(buffer, 0.2, (x) => x >= 0);
   return demand.map((x, i) => {
     const putOut = i < k;
