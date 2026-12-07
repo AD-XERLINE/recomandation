@@ -408,7 +408,7 @@ function renderAdmin() {
       name.textContent = x.item.name + (i === 0 ? " · แนะนำเปิดตัว" : "");
       const meta = document.createElement("span");
       meta.className = "muted";
-      meta.textContent = `แฟนที่คาดไว้ ${x.fans.toFixed(1)} คน (${Math.round(x.share * 100)}% ของลูกค้า) · ${x.item.ingredients.join(", ")}`;
+      meta.textContent = `ลูกค้าที่น่าจะชอบ ${x.fans.toFixed(1)} คน (${Math.round(x.share * 100)}% ของลูกค้า) · ${x.item.ingredients.join(", ")}`;
       text.append(name, meta);
       li.append(text);
       return li;
